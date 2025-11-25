@@ -298,6 +298,21 @@ section {
   height: auto !important;
 }
 
+.report-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.report-chart-card {
+  max-width: 250px;
+}
+
+.report-chart-card canvas {
+  width: 100% !important;
+  height: 150px !important;
+}
+
 .toggle {
   display: inline-flex;
   align-items: center;
@@ -318,6 +333,34 @@ section {
 
 .mt-md {
   margin-top: 1rem;
+}
+
+.ml-sm {
+  margin-left: 12px;
+}
+
+.footer-link {
+  margin-left: 12px;
+  font-size: 0.9em;
+}
+
+.deps-warning {
+  display: none;
+  padding: 12px;
+  margin: 12px;
+  border-radius: 8px;
+  background: #fff4e5;
+  color: #663c00;
+  border: 1px solid #ffd9a8;
+}
+
+.deps-note {
+  margin-top: 8px;
+  font-size: 0.9em;
+}
+
+.mt-sm {
+  margin-top: 12px;
 }
 
 footer {

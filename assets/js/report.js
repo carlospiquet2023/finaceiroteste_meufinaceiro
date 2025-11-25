@@ -1,15 +1,62 @@
 import { saveReport } from "./db.js";
 
-function getJsPDF() {
-  // Tentar acessar jsPDF de diferentes formas
-  const jspdfLib = window.jspdf || window.jsPDF;
-  if (jspdfLib && jspdfLib.jsPDF) {
-    return jspdfLib.jsPDF;
+async function getJsPDF() {
+  // Tentar acessar jsPDF a partir de diferentes alvos
+  const findJsPDF = () => {
+    const jspdfLib = window.jspdf || window.jsPDF;
+    if (jspdfLib && jspdfLib.jsPDF) return jspdfLib.jsPDF;
+    if (typeof jsPDF !== 'undefined') return jsPDF;
+    return null;
+  };
+
+  // Se já estiver disponível, retorna imediato
+  const existing = findJsPDF();
+  if (existing) return existing;
+
+  // Função utilitária para carregar script dinamicamente
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = () => resolve(true);
+      s.onerror = () => reject(new Error('Falha ao carregar ' + src));
+      document.head.appendChild(s);
+    });
   }
-  if (typeof jsPDF !== 'undefined') {
-    return jsPDF;
+
+  // Tentar múltiplos CDNs conhecidos + fallback local
+  const tryPairs = [
+    // [jspdf, autotable]
+    [
+      'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js',
+    ],
+    [
+      'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',
+      'https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js',
+    ],
+    // fallback local (o repositório pode adicionar arquivos em assets/vendor/jspdf/)
+    ['./assets/vendor/jspdf/jspdf.umd.min.js', './assets/vendor/jspdf/jspdf.plugin.autotable.min.js'],
+  ];
+
+  for (const pair of tryPairs) {
+    try {
+      // Tenta carregar primeiro o core, depois o plugin
+      // ignora erros individuais e tenta o próximo par
+      // eslint-disable-next-line no-await-in-loop
+      await loadScript(pair[0]);
+      // eslint-disable-next-line no-await-in-loop
+      await loadScript(pair[1]);
+      const newly = findJsPDF();
+      if (newly) return newly;
+    } catch (e) {
+      // apenas continue para tentar outra fonte
+      // eslint-disable-next-line no-console
+      console.warn('getJsPDF: tentativa de fallback falhou para', pair, e?.message);
+    }
   }
-  throw new Error("jsPDF não encontrado. Recarregue a página ou verifique sua conexão.");
+
+  throw new Error("jsPDF não encontrado. Recarregue a página, verifique sua conexão ou adicione jsPDF/autotable em relatorio.html ou assets/vendor/jspdf/");
 }
 
 async function canvasToDataUrl(canvasId) {
@@ -47,7 +94,7 @@ export async function generateFinancialPdf({
   periodo,
   resumoCustom,
 }) {
-  const JsPDF = getJsPDF();
+  const JsPDF = await getJsPDF();
   const doc = new JsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
   const margin = 40;
   let cursorY = margin;

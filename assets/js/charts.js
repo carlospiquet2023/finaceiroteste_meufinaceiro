@@ -76,7 +76,8 @@ export function initDashboardCharts() {
 
 export function updateDashboardCharts({ entradas, saidas, historico = [], saude }) {
   if (charts.entradasSaidas) {
-    charts.entradasSaidas.data.datasets[0].data = [entradas, saidas];
+    const total = entradas + saidas;
+    charts.entradasSaidas.data.datasets[0].data = total === 0 ? [50, 50] : [entradas, saidas];
     charts.entradasSaidas.update();
   }
 

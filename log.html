@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Meufin • Logs</title>
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="assets/img/icon-192.png" />
+    <link rel="apple-touch-icon" href="assets/img/icon-192.png" />
+    <meta name="robots" content="noindex" />
+  </head>
+  <body data-page="logs">
+    <header>
+      <div class="main-header">
+        <div class="brand">
+          <h1>Logs e Diagnóstico</h1>
+          <span>Registro de erros e eventos para depuração local</span>
+        </div>
+        <nav class="nav-links">
+          <a href="index.html">Dashboard</a>
+          <a href="entradas.html">Transações</a>
+          <a href="relatorio.html">Relatórios</a>
+          <a href="config.html">Configurações</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="card">
+      <div class="section-title">
+        <h2>Console de Erros</h2>
+        <div class="button-group">
+          <button class="btn" id="btn-refresh">Atualizar</button>
+          <button class="btn secondary" id="btn-clear">Limpar logs</button>
+          <button class="btn secondary" id="btn-export">Exportar JSON</button>
+        </div>
+      </div>
+
+      <div class="mt-md">
+        <label for="filterLevel">Nível:</label>
+        <select id="filterLevel">
+          <option value="all">Todos</option>
+          <option value="error">error</option>
+          <option value="warn">warn</option>
+          <option value="info">info</option>
+        </select>
+        <label for="filterText" class="ml-sm">Pesquisar:</label>
+        <input id="filterText" placeholder="mensagem ou stack" />
+      </div>
+
+      <div id="logsContainer" class="mt-md"></div>
+
+      <div class="section-title mt-lg">
+        <h2>Diagnóstico do Sistema</h2>
+      </div>
+
+      <div id="diagnosticsContainer" class="mt-md"></div>
+    </main>
+
+    <footer>
+      Console local de diagnóstico — use durante desenvolvimento.
+      <a href="log.html" class="footer-link">Abrir Logs</a>
+    </footer>
+
+    <script type="module">
+      import logger from './assets/js/logger.js';
+
+      const $logs = document.getElementById('logsContainer');
+      const $refresh = document.getElementById('btn-refresh');
+      const $clear = document.getElementById('btn-clear');
+      const $export = document.getElementById('btn-export');
+      const $filterLevel = document.getElementById('filterLevel');
+      const $filterText = document.getElementById('filterText');
+      const $diagnostics = document.getElementById('diagnosticsContainer');
+
+      function render() {
+        const q = $filterText.value.trim().toLowerCase();
+        const level = $filterLevel.value;
+        const items = logger.listLogs({ limit: 1000 });
+        $logs.innerHTML = items
+          .filter((i) => (level === 'all' ? true : i.level === level))
+          .filter((i) => (q ? (i.message + ' ' + (i.stack || '')).toLowerCase().includes(q) : true))
+          .map(
+            (i) => `
+          <div class="card" style="padding:12px;margin-bottom:8px;word-break:break-word;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div><strong>${i.level.toUpperCase()}</strong> • <small>${i.ts}</small></div>
+              <div style="font-size:0.8em;color:#666">id: ${i.id}</div>
+            </div>
+            <div style="margin-top:6px">${escapeHtml(i.message)}</div>
+            ${i.stack ? `<pre style="white-space:pre-wrap;color:#b71c1c;margin-top:8px;background:#fff6f6;padding:8px;border-radius:6px">${escapeHtml(i.stack)}</pre>` : ''}
+            ${i.context ? `<div style="margin-top:6px;color:#666">${escapeHtml(JSON.stringify(i.context))}</div>` : ''}
+          </div>
+        `
+          )
+          .join('');
+      }
+
+      function renderDiagnostics() {
+        const diagnostics = [
+          { label: 'User Agent', value: navigator.userAgent },
+          { label: 'Plataforma', value: navigator.platform },
+          { label: 'Idioma', value: navigator.language },
+          { label: 'Cookies Habilitados', value: navigator.cookieEnabled ? 'Sim' : 'Não' },
+          { label: 'Online', value: navigator.onLine ? 'Sim' : 'Não' },
+          { label: 'LocalStorage Disponível', value: (() => { try { localStorage.setItem('test', 'test'); localStorage.removeItem('test'); return 'Sim'; } catch { return 'Não'; } })() },
+          { label: 'Tamanho LocalStorage (aprox.)', value: (() => { let total = 0; for (let key in localStorage) { if (localStorage.hasOwnProperty(key)) { total += localStorage[key].length + key.length; } } return (total / 1024).toFixed(2) + ' KB'; })() },
+          { label: 'Total de Logs', value: logger.listLogs().length },
+          { label: 'Versão do App', value: '1.0.0' }, // placeholder
+          { label: 'Data/Hora Atual', value: new Date().toLocaleString('pt-BR') },
+        ];
+        $diagnostics.innerHTML = diagnostics.map(d => `
+          <div class="card" style="padding:12px;margin-bottom:8px;">
+            <strong>${d.label}:</strong> ${d.value}
+          </div>
+        `).join('');
+      }
+
+      function escapeHtml(s) {
+        if (!s) return '';
+        return String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+      }
+
+      $refresh.addEventListener('click', () => render());
+      $filterLevel.addEventListener('change', render);
+      $filterText.addEventListener('input', () => {
+        // debounce simples
+        clearTimeout(window.__renderTimeout);
+        window.__renderTimeout = setTimeout(render, 150);
+      });
+
+      $clear.addEventListener('click', () => {
+        if (confirm('Deseja realmente limpar todos os logs locais?')) {
+          logger.clearLogs();
+          render();
+        }
+      });
+
+      $export.addEventListener('click', () => {
+        const arr = logger.listLogs({ limit: 10000 }).reverse();
+        const blob = new Blob([JSON.stringify(arr, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `meufin-logs-${Date.now()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      // render inicial
+      render();
+      renderDiagnostics();
+    </script>
+  </body>
+</html>

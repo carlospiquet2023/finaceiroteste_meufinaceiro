@@ -11,6 +11,11 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" type="image/png" href="assets/img/icon-192.png" />
     <link rel="apple-touch-icon" href="assets/img/icon-192.png" />
+    <!-- Chart.js para gráficos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+    <!-- jsPDF local para fallback -->
+    <script src="./assets/vendor/jspdf/jspdf.umd.min.js"></script>
+    <script src="./assets/vendor/jspdf/jspdf.plugin.autotable.min.js"></script>
     <!-- Bibliotecas carregadas síncronas para garantir disponibilidade -->
     <script src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
@@ -19,6 +24,11 @@
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   </head>
   <body data-page="relatorio">
+    <!-- Aviso visível caso algum recurso crítico (jsPDF/autotable/html2canvas) falhe ao carregar -->
+    <div id="report-deps-status" class="deps-warning">
+      <strong>Atenção:</strong> recursos necessários para gerar relatórios (jsPDF, AutoTable ou html2canvas) não estão disponíveis. Verifique sua conexão ou configure os scripts em <code>relatorio.html</code>.
+      <div class="deps-note">Se você tiver instalado localmente em <code>assets/vendor</code>, o carregamento tentará usar esses arquivos como fallback.</div>
+    </div>
     <header>
       <div class="main-header">
         <div class="brand">
@@ -83,7 +93,7 @@
         <div class="section-title">
           <h2>Gráficos para o relatório</h2>
         </div>
-        <div class="chart-grid">
+        <div class="charts-grid">
           <article class="card chart-card">
             <h3>Entradas x Saídas</h3>
             <canvas id="chartEntradasSaidas"></canvas>
@@ -138,7 +148,52 @@
       </section>
     </main>
 
-    <footer>Exportação profissional com jsPDF + EmailJS + WhatsApp.</footer>
+    <footer>Exportação profissional com jsPDF + EmailJS + WhatsApp. <a href="log.html" class="footer-link">Abrir Logs</a></footer>
+    <script type="module" src="assets/js/logger.js"></script>
     <script type="module" src="assets/js/app.js"></script>
+    <script>
+      // Verificador simples para dependências de relatório
+      (function () {
+        const statusEl = document.getElementById('report-deps-status');
+        function showWarning() {
+          if (statusEl) statusEl.style.display = 'block';
+          // desativa botões que dependem de jsPDF para evitar mensagens obscuras
+          document.querySelectorAll('[data-action=gerar-pdf],[data-action=enviar-email],[data-action=enviar-whatsapp],[data-action=baixar-pdf]').forEach(b=>b.disabled=true);
+        }
+
+        function isReady() {
+          const lib = window.jspdf || window.jsPDF || typeof jsPDF !== 'undefined' ? (window.jspdf?.jsPDF || window.jsPDF || jsPDF) : null;
+          const hasAutoTable = !!(window.jspdf?.jsPDF || window.jsPDF) && !!(window.jspdf?.jsPDF?.prototype?.autoTable || window.jspdf?.autoTable || false);
+          // html2canvas may not be strictly required for autoTable but listed as recommended
+          const hasCanvas = !!window.html2canvas || !!window.html2canvas;
+          return lib && (hasAutoTable || hasCanvas);
+        }
+
+        if (!isReady()) {
+          // tenta carregar localmente de assets/vendor (se o usuário colocou arquivos lá) antes de falhar
+          const tryLocal = () => new Promise((resolve) => {
+            const localJs = './assets/vendor/jspdf/jspdf.umd.min.js';
+            const localAuto = './assets/vendor/jspdf/jspdf.plugin.autotable.min.js';
+            let loaded = 0;
+            const onLoad = () => {
+              loaded += 1;
+              if (loaded === 2) resolve(true);
+            };
+            const s1 = document.createElement('script'); s1.src = localJs; s1.onload = onLoad; s1.onerror = () => resolve(false); document.head.appendChild(s1);
+            const s2 = document.createElement('script'); s2.src = localAuto; s2.onload = onLoad; s2.onerror = () => resolve(false); document.head.appendChild(s2);
+          });
+
+          tryLocal().then((ok) => {
+            setTimeout(() => {
+              if (!isReady()) {
+                // a tentativa local falhou — possibilita outra tentativa e então mostra aviso
+                console.warn('Dependências do relatório não encontradas nas CDNs nem em assets/vendor.');
+                showWarning();
+              }
+            }, 500);
+          });
+        }
+      }());
+    </script>
   </body>
 </html>

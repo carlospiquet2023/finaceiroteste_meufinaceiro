@@ -148,6 +148,10 @@ function computeMetrics(transactions) {
   };
 }
 
+function calculateDashboardMetrics() {
+  return computeMetrics(state.transactions);
+}
+
 function badgeByHealth(value) {
   // value = % de economia (quanto sobrou das entradas)
   // 50%+ = Excelente (economizou mais da metade)
@@ -437,14 +441,10 @@ function initThemeToggle() {
 function fillConfigPage() {
   if (page !== "config") return;
   
-  // Ocultar seção de integração EmailJS para não-admin
+  // Mostrar seção de integração EmailJS para todos
   // E mostrar link admin para administradores
   isAdmin().then((admin) => {
-    const emailSection = document.getElementById("emailjs-section");
     const adminLinkSection = document.getElementById("admin-link-section");
-    if (emailSection) {
-      emailSection.classList.toggle("hidden", !admin);
-    }
     if (adminLinkSection) {
       adminLinkSection.classList.toggle("hidden", !admin);
     }
