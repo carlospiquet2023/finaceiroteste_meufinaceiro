@@ -4,13 +4,17 @@
   "type": "module",
   "scripts": {
     "baileys": "node baileys-bot.js",
-    "venom": "node venom-bot.js"
+    "venom": "node venom-bot.js",
+    "wppconnect": "node wppconnect-bot.js",
+    "puppeteer": "node puppeteer-bot.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^6.7.8",
-    "venom-bot": "^5.0.5",
-    "express": "^4.19.2",
+    "@wppconnect-team/wppconnect": "^1.37.7",
     "body-parser": "^1.20.3",
-    "qrcode-terminal": "^0.12.0"
+    "express": "^4.19.2",
+    "puppeteer": "^24.31.0",
+    "qrcode-terminal": "^0.12.0",
+    "venom-bot": "^5.0.5"
   }
 }

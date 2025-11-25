@@ -12,7 +12,6 @@ async function startSocket() {
   const { state, saveCreds } = await useMultiFileAuthState("./auth");
   sock = makeWASocket({
     auth: state,
-    printQRInTerminal: true,
   });
 
   sock.ev.on("connection.update", (update) => {

@@ -479,6 +479,16 @@ function fillConfigPage() {
     }
   });
 
+  // Atualizar placeholder do webhookUrl baseado no método selecionado
+  const updateWebhookPlaceholder = () => {
+    const metodo = document.getElementById("whatsMetodo").value;
+    const webhookEl = document.getElementById("webhookUrl");
+    const ports = { baileys: 3333, venom: 3334, wppconnect: 3335, puppeteer: 3336 };
+    webhookEl.placeholder = `http://localhost:${ports[metodo] || 3333}/send-whatsapp`;
+  };
+  document.getElementById("whatsMetodo").addEventListener("change", updateWebhookPlaceholder);
+  updateWebhookPlaceholder(); // Inicial
+
   document
     .querySelector("[data-action=salvar-config]")
     ?.addEventListener("click", async () => {

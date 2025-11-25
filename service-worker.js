@@ -18,7 +18,6 @@ const ASSETS = [
   "assets/js/whatsapp.js",
   "assets/img/icon-192.png",
   "assets/img/icon-512.png",
-  "assets/vendor/jspdf/",
   "log.html",
 ];
 
