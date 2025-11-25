@@ -136,6 +136,29 @@ function computeMetrics(transactions) {
     saude = 100; // Sem movimentação = neutro
   }
 
+  // Gastos por categoria
+  const gastosPorCategoria = {};
+  transactions
+    .filter((tx) => tx.tipo === "saida")
+    .forEach((tx) => {
+      const cat = tx.categoria || "Outros";
+      gastosPorCategoria[cat] = (gastosPorCategoria[cat] || 0) + parseNumber(tx.valor);
+    });
+
+  // Categoria com maior gasto
+  const categoriaMaiorGasto = Object.entries(gastosPorCategoria).reduce(
+    (max, [cat, valor]) => (valor > max.valor ? { cat, valor } : max),
+    { cat: "Nenhuma", valor: 0 }
+  );
+
+  // Média diária de gastos no mês atual
+  const diasNoMes = new Date(year, month + 1, 0).getDate();
+  const mediaDiaria = valorMes / diasNoMes;
+
+  // Projeção de saldo para o final do mês
+  const diasRestantes = diasNoMes - referencia.getDate() + 1;
+  const projecaoFimMes = saldo - (mediaDiaria * diasRestantes);
+
   return {
     entradas,
     saidas,
@@ -145,6 +168,10 @@ function computeMetrics(transactions) {
     tendencia,
     saude,
     historico,
+    gastosPorCategoria,
+    categoriaMaiorGasto,
+    mediaDiaria,
+    projecaoFimMes,
   };
 }
 
@@ -209,6 +236,7 @@ function updateDashboardUI() {
             <td>${new Date(tx.data).toLocaleDateString("pt-BR")}</td>
             <td>${formatCurrency(tx.valor)}</td>
             <td>${tx.fixo ? "Fixo" : "Único"}</td>
+            <td>${tx.anotacoes || ""}</td>
             <td>
               <button class="btn secondary" data-action="editar" data-id="${tx.id}">Editar</button>
               <button class="btn secondary" data-action="excluir" data-id="${tx.id}">Excluir</button>
@@ -217,7 +245,7 @@ function updateDashboardUI() {
         `
           )
           .join("")
-      : "<tr><td colspan=6>Nenhuma despesa neste mês.</td></tr>";
+      : "<tr><td colspan=7>Nenhuma despesa neste mês.</td></tr>";
   }
 
   initDashboardCharts();
@@ -230,21 +258,14 @@ function updateDashboardUI() {
 
   const projecaoEl = document.querySelector("[data-insight=projecao]");
   if (projecaoEl) {
-    projecaoEl.textContent =
-      mediaResumoText(state.metrics.media3m, state.metrics.tendencia);
+    const texto = mediaResumoText(state.metrics.media3m, state.metrics.tendencia);
+    projecaoEl.textContent = texto;
   }
 
   const alertaEl = document.querySelector("[data-insight=alerta]");
   if (alertaEl) {
-    if (saude < 0) {
-      alertaEl.textContent = "⚠️ Perigo: você está gastando mais do que ganha! Reduza despesas urgentemente.";
-    } else if (saude < 20) {
-      alertaEl.textContent = "⚡ Alerta: economizando pouco. Revise seus gastos variáveis.";
-    } else if (saude < 50) {
-      alertaEl.textContent = "👍 Bom: você está economizando, mas pode melhorar.";
-    } else {
-      alertaEl.textContent = "🎉 Excelente! Você está economizando bem. Continue assim!";
-    }
+    const insightTexto = gerarInsightProfissional(state.metrics);
+    alertaEl.textContent = insightTexto;
   }
 
   const objetivosEl = document.querySelector("[data-insight=objetivos]");
@@ -259,13 +280,71 @@ function updateDashboardUI() {
       objetivosEl.textContent = "Defina uma meta em Configurações para acompanhar o progresso.";
     }
   }
+
+  const dicasEl = document.querySelector("[data-insight=dicas]");
+  if (dicasEl) {
+    let dicaTexto = "💡 ";
+    if (saidas === 0) {
+      dicaTexto += "Registre suas despesas para obter dicas personalizadas.";
+    } else if (categoriaMaiorGasto.valor / saidas > 0.5) {
+      dicaTexto += `Considere reduzir gastos em ${categoriaMaiorGasto.cat}, que representa ${(categoriaMaiorGasto.valor / saidas * 100).toFixed(1)}% dos seus gastos.`;
+    } else if (saude < 30) {
+      dicaTexto += "Tente o método 50/30/20: 50% necessidades, 30% desejos, 20% poupança.";
+    } else if (tendencia < -50) {
+      dicaTexto += "Seus gastos estão aumentando. Revise assinaturas e compras impulsivas.";
+    } else {
+      dicaTexto += "Mantenha o controle diário. Pequenas economias somam grandes valores.";
+    }
+    dicasEl.textContent = dicaTexto;
+  }
 }
 
 function mediaResumoText(media, tendencia) {
-  const tendenciaTexto = tendencia >= 0 ? "alta" : "queda";
-  return `Média dos últimos 3 meses: ${formatCurrency(media)} • Tendência em ${tendenciaTexto} (${formatCurrency(
-    Math.abs(tendencia)
-  )})`;
+  const tendenciaTexto = tendencia >= 0 ? "crescimento" : "declínio";
+  const simbolo = tendencia >= 0 ? "📈" : "📉";
+  return `${simbolo} Média mensal: ${formatCurrency(media)} • Tendência: ${tendenciaTexto} de ${formatCurrency(Math.abs(tendencia))}`;
+}
+
+function gerarInsightProfissional(metrics) {
+  const { entradas, saidas, saldo, valorMes, media3m, tendencia, saude, categoriaMaiorGasto, mediaDiaria, projecaoFimMes } = metrics;
+
+  let insight = "";
+
+  if (entradas === 0 && saidas === 0) {
+    insight = "💡 Comece registrando suas transações para obter insights personalizados sobre sua saúde financeira.";
+  } else {
+    // Análise de saúde
+    if (saude >= 80) {
+      insight = `🎉 Excelente gestão! Você economizou ${saude.toFixed(1)}% das suas entradas. Continue assim!`;
+    } else if (saude >= 50) {
+      insight = `👍 Boa performance financeira. Você economizou ${saude.toFixed(1)}% das entradas. Há espaço para otimizar gastos.`;
+    } else if (saude >= 0) {
+      insight = `⚠️ Atenção: você economizou apenas ${saude.toFixed(1)}% das entradas. Revise seus gastos essenciais.`;
+    } else {
+      insight = `🚨 Alerta crítico: você gastou ${(Math.abs(saude)).toFixed(1)}% a mais do que ganhou. Corte despesas imediatas!`;
+    }
+
+    // Análise de categoria
+    if (categoriaMaiorGasto.valor > 0) {
+      const percentualCategoria = (categoriaMaiorGasto.valor / saidas * 100).toFixed(1);
+      insight += ` Sua maior despesa é em ${categoriaMaiorGasto.cat} (${percentualCategoria}% do total).`;
+    }
+
+    // Projeção
+    if (projecaoFimMes > 0) {
+      insight += ` Projeção positiva para o fim do mês: ${formatCurrency(projecaoFimMes)}.`;
+    } else {
+      insight += ` Cuidado: projeção negativa para o fim do mês (${formatCurrency(projecaoFimMes)}).`;
+    }
+
+    // Tendência
+    if (Math.abs(tendencia) > 100) {
+      const dir = tendencia > 0 ? "melhoria" : "piora";
+      insight += ` Forte ${dir} em relação ao mês passado.`;
+    }
+  }
+
+  return insight;
 }
 
 function filterTransactions(transactions) {
@@ -307,6 +386,7 @@ function updateTransactionsTable() {
           <td>${new Date(tx.data).toLocaleDateString("pt-BR")}</td>
           <td>${formatCurrency(tx.valor)}</td>
           <td>${tx.fixo ? "Sim" : "Não"}</td>
+          <td>${tx.anotacoes || ""}</td>
           <td>
             <button class="btn secondary" data-action="excluir" data-id="${tx.id}">Excluir</button>
           </td>
@@ -314,7 +394,7 @@ function updateTransactionsTable() {
       `
         )
         .join("")
-    : "<tr><td colspan=7>Sem registros.</td></tr>";
+    : "<tr><td colspan=8>Sem registros.</td></tr>";
 }
 
 function attachTransactionActions() {
@@ -335,8 +415,7 @@ function attachTransactionActions() {
     for (let i = 0; i < parcelas; i += 1) {
       const data = new Date(payload.data);
       data.setMonth(data.getMonth() + i);
-      // eslint-disable-next-line no-await-in-loop
-      await saveTransaction({
+      const transaction = {
         tipo: payload.tipo,
         categoria: payload.categoria,
         descricao: payload.descricao,
@@ -345,7 +424,9 @@ function attachTransactionActions() {
         fixo: payload.fixo === "true",
         anotacoes: payload.anotacoes || "",
         createdAt: new Date().toISOString(),
-      });
+      };
+      // eslint-disable-next-line no-await-in-loop
+      await saveTransaction(transaction);
     }
 
     form.reset();
